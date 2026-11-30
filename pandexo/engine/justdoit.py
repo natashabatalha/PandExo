@@ -28,7 +28,7 @@ from joblib import Parallel, delayed
 import multiprocessing
 import json
 from .exomast import get_target_data
-from astroquery.simbad import Simbad
+from .simbad_tap import get_simbad_magnitudes
 import astropy.units as u
 import copy
 
@@ -115,24 +115,21 @@ def load_exo_dict(planet_name=None, pl_kwargs=None):
         pandexo_input['star']['temp'] = planet_data['Teff']
         pandexo_input['star']['metal'] = planet_data['Fe/H']
         pandexo_input['star']['logg'] = planet_data['stellar_gravity']
-        Simbad.add_votable_fields('flux(H)')
-        Simbad.add_votable_fields('flux(J)')
 
         star_name = getStarName(planet_name)
 
+
+        simbad_mags = None
 
         if 'Jmag' in planet_data.keys():
             jmag = planet_data['Jmag']
         else: 
             try:
-                jmag = Simbad.query_object(star_name)['FLUX_J'][0]
-
-                #removing for how as blind str cutoffs are bug prone
-                #if np.ma.is_masked(jmag):
-                #    # Remove 'A' from star_name for systems with binary stars (e.g., WASP-77A)
-                #    star_name = star_name[:-1]
-                #    jmag = Simbad.query_object(star_name)['FLUX_J'][0]
-            except: 
+                simbad_mags = get_simbad_magnitudes(star_name)
+                jmag = simbad_mags['Jmag']
+            except Exception:
+                jmag = None
+            if jmag is None:
                 jmag = pl_kwargs.get('Jmag',0)
                 if jmag==0: 
                     raise Exception("Uh oh. Exo.MAST/simbad do not have a Jmag. Please enter it with pl_kwargs. E.g. pl_wargs={'Jmag':8} ")
@@ -141,14 +138,12 @@ def load_exo_dict(planet_name=None, pl_kwargs=None):
             hmag = planet_data['Hmag']
         else: 
             try:
-                hmag = Simbad.query_object(star_name)['FLUX_H'][0]
-                
-                #removing for how as blind str cutoffs are bug prone
-                #if np.ma.is_masked(hmag):
-                #    # Remove 'A' from star_name for systems with binary stars (e.g., WASP-77A)
-                #    star_name = star_name[:-1]
-                #    hmag = Simbad.query_object(star_name)['FLUX_H'][0]
-            except: 
+                if simbad_mags is None:
+                    simbad_mags = get_simbad_magnitudes(star_name)
+                hmag = simbad_mags['Hmag']
+            except Exception:
+                hmag = None
+            if hmag is None:
                 hmag = pl_kwargs.get('Hmag',0)
                 if hmag==0: 
                     raise Exception("Uh oh. Exo.MAST/simbad do not have a Hmag. Please enter it with pl_kwargs. E.g. pl_wargs={'Hmag':8} ")
