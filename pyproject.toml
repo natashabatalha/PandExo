@@ -38,7 +38,7 @@ dependencies = [
     "synphot>=1.0",
     "stsynphot>=1.0",
     "sqlalchemy",
-    "astroquery",
+    "requests",
     "scipy>=1.9.2",
     "batman-package",
 ]

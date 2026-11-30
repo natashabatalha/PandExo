@@ -19,7 +19,6 @@ from concurrent.futures import ProcessPoolExecutor
 import pickle
 import pandas as pd 
 import numpy as np
-from astroquery.simbad import Simbad
 import astropy.units as u
 
 from .pandexo import wrapper
@@ -27,6 +26,7 @@ from .jwst import validate_miri_lrs_subarray, validate_nirspec_prism_subarray
 from .utils.plotters import create_component_jwst, create_component_hst
 from .logs import jwst_log, hst_log
 from .exomast import async_get_target_data
+from .simbad_tap import get_simbad_magnitudes as query_simbad_magnitudes
 
 logger = logging.getLogger(__name__)
 
@@ -158,14 +158,6 @@ try:
 except:
     print('FORTNEY DATABASE NOT INSTALLED')
 
-# SIMBAD field registration may require a network request. The target resolver
-# already handles lookup failures, so an outage must not prevent web startup.
-try:
-    Simbad.add_votable_fields('flux(H)')
-    Simbad.add_votable_fields('flux(J)')
-except Exception:
-    logger.warning("Unable to configure SIMBAD magnitude fields at startup")
-
 define("port", default=1111, help="run on the given port", type=int)
 define("debug", default=False, help="automatically detect code changes in development")
 define("workers", default=4, help="maximum number of simultaneous async tasks")
@@ -221,44 +213,15 @@ def getStarName(planet_name):
     return star_name.strip()
 
 
-def _float_or_none(value):
-    if np.ma.is_masked(value):
-        return None
-    if hasattr(value, "value"):
-        value = value.value
-    try:
-        value = float(value)
-    except (TypeError, ValueError):
-        return None
-    if not np.isfinite(value):
-        return None
-    return value
-
-
-def _simbad_magnitude(simbad_data, *column_names):
-    if simbad_data is None or len(simbad_data) == 0:
-        return None
-
-    for column_name in column_names:
-        if column_name in simbad_data.colnames:
-            magnitude = _float_or_none(simbad_data[column_name][0])
-            if magnitude is not None:
-                return magnitude
-    return None
-
-
 def get_simbad_magnitudes(star_name):
     """
     Query Simbad for stellar magnitudes used by the online target resolver.
 
     ExoMAST often lacks near-infrared stellar magnitudes, so the historical
-    web interface intentionally used Simbad for these fields.
+    web interface intentionally used Simbad for these fields. The query fails
+    over between the official SIMBAD TAP services.
     """
-    simbad_data = Simbad.query_object(star_name)
-    return {
-        "Jmag": _simbad_magnitude(simbad_data, "FLUX_J", "J"),
-        "Hmag": _simbad_magnitude(simbad_data, "FLUX_H", "H"),
-    }
+    return query_simbad_magnitudes(star_name)
 
 
 async def add_simbad_magnitudes(planet_data, target_name):
