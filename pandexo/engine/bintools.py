@@ -24,7 +24,10 @@ def binning(x, y,  dy=None, binwidth=None, r=None,newx= None, log = False, nan=F
 	dy : array,float
 		(Optional) errors on ordinates, can be float or array
 	binwidth : float 
-		(Optional) constant bin width in same units as x 
+		(Optional) constant bin width in same units as x. If log=True, binwidth is
+		instead the ratio between neighbouring bins (e.g. 1.01 for 1% spacing), so the
+		bins are spaced by abs(log10(binwidth)) in log10(x). A negative binwidth is
+		taken to be log10 of that ratio (e.g. -0.01 for a log10 spacing of 0.01)
 	r : float 
 		(Optional) constant resolution to bin to. R is defined as w[1]/(w[2] - w[0]) 
 		to maintain consistency with `pandeia.engine`
@@ -72,7 +75,7 @@ def binning(x, y,  dy=None, binwidth=None, r=None,newx= None, log = False, nan=F
 
 	If you want constant bin width but want everything to spaced logarithmically 
 
-	>>> final = binning(x, y, dy = err, binwidth = 0.1, log=True)
+	>>> final = binning(x, y, dy = err, binwidth = 1.01, log=True)
 	>>> newx, newy, newerr = final['bin_x'], final['bin_y'], final['bin_dy']
 	"""
 	#check x and y are same length 
@@ -106,7 +109,9 @@ def binning(x, y,  dy=None, binwidth=None, r=None,newx= None, log = False, nan=F
 			warn.warn(UserWarning("Negative binwidth specified. Assuming this is log10(binwidth)"))
 			binwidth = 10**binwidth
 		if log:
-			bin_x = np.arange(np.log10(min(x)),np.log10(max(x)),np.log10(binwidth))
+			if binwidth == 0 or binwidth == 1:
+				raise Exception("binwidth of 0 or 1 gives no logarithmic bin spacing")
+			bin_x = np.arange(np.log10(min(x)),np.log10(max(x)),np.abs(np.log10(binwidth)))
 			bin_x = 10**bin_x
 		elif not log:
 			bin_x = np.arange(min(x),max(x),binwidth)
@@ -188,7 +193,11 @@ def uniform_tophat_mean(newx,x, y, dy=None,nan=False):
 	#remove nans if requested
 	out = pd.DataFrame({'bin_y':ynew, 'bin_x':newx, 'bin_dy':bin_dy, 'bin_n':bin_n})
 	if not nan:
-		out = out.dropna()
+		if dy is None:
+			#bin_dy is all nan without errors, only drop empty bins
+			out = out.dropna(subset=['bin_y'])
+		else:
+			out = out.dropna()
 
 	return out['bin_x'].values,out['bin_y'].values, out['bin_dy'].values, out['bin_n'].values
 

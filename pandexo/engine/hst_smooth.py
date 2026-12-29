@@ -59,7 +59,7 @@ def smooth(x,window_len=10,window='hanning'):
     s=np.r_[2*np.median(x[0:int(window_len/5)])-x[window_len:1:-1],x,2*np.median(x[-int(window_len/5):])-x[-1:-window_len:-1]]
     #print(len(s))
     if window == 'flat': #moving average
-        w=ones(window_len,'d')
+        w=np.ones(window_len,'d')
     else:
         w=eval('np.'+window+'(window_len)')
 
