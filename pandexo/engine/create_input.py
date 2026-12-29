@@ -277,7 +277,9 @@ def bothTrans(out_trans, planet,star=None) :
     elif planet['w_unit'] == 'Angs' :
         wave_planet = wave_planet*1e-4
     elif planet['w_unit'] == 'Hz' :
-        wave_planet = 3e17/wave_planet
+        #c in micron/s; reverse so that wavelength is ascending again
+        wave_planet = (c.c.to(u.um/u.s).value/wave_planet)[::-1]
+        flux_planet = flux_planet[::-1]
     elif planet['w_unit'] == 'sec' :
         wave_planet = wave_planet
     else: 
@@ -483,7 +485,9 @@ def hst_spec(planet,star) :
     elif planet['w_unit'] == 'Angs' :
         wave_planet = wave_planet*1e-4
     elif planet['w_unit'] == 'Hz' :
-        wave_planet = 3e17/wave_planet
+        #c in micron/s; reverse so that wavelength is ascending again
+        wave_planet = (c.c.to(u.um/u.s).value/wave_planet)[::-1]
+        flux_planet = flux_planet[::-1]
     else: 
         raise Exception('Units are not correct. Pick um, nm, cm, Angs or sec.')
 
